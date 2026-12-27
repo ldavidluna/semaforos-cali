@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<title>Semáforos de Cali</title>
+<meta name="claude:search" content="Geovisor de las intersecciones semaforizadas de Cali. Un mapa con cada cruce, coloreado según si sus módulos vehiculares y peatonales funcionan; se busca una dirección, se filtra por comuna, barrio o estado, se reporta una novedad y se ven los conteos por comuna y barrio. Mapa de semáforos, reporte ciudadano, inventario vial.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#191a19);--ink:light-dark(#1d1f1e,#f1f2f0);--mut:light-dark(#5b605d,#a9afab);--line:light-dark(#d9dcd9,#383b39);--soft:light-dark(#f1f2f0,#252726);--land:light-dark(#eceeea,#222423);--urb:light-dark(#fff,#2c2f2d);--via:light-dark(#b9beb9,#5d625f);--calle:light-dark(#dcdfdb,#3c403d);--lab:light-dark(#6a706c,#a0a6a2);
+--ok:light-dark(#00845a,#22b583);--okp:light-dark(#7cc7a9,#8fd9bd);--par:light-dark(#f2a100,#ffb92e);--no:light-dark(#d1202a,#ff5a5f);--sv:light-dark(#8a908c,#878e89)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Overpass,"Segoe UI",Arial,sans-serif;display:grid;grid-template:auto minmax(0,1fr)/400px minmax(0,1fr);grid-template-areas:"h m" "p m"}
+header{grid-area:h;background:#1d1f1e;color:#fff;padding:18px 20px 16px;display:flex;gap:16px;align-items:center}
+header svg{width:26px;flex:none}h1{font-size:25px;line-height:1.05;margin:0;font-weight:800}header p{margin:4px 0 0;font-size:14px;color:#cfd3d0}
+#map{grid-area:m;background:var(--land);z-index:0;height:100%;font:inherit}
+#panel{grid-area:p;overflow:auto;border-right:1px solid var(--line)}
+section{padding:16px 20px}
+h2{font-size:20px;line-height:1.2;margin:0 0 4px;font-weight:800}h3{font-size:16px;margin:20px 0 8px}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:8px 14px;font-weight:600}
+button.go{background:var(--ink);color:var(--bg);border-color:var(--ink);width:100%}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid #2d7ff9;outline-offset:2px}
+input,select,textarea{width:100%;min-height:44px;border:1px solid var(--mut);border-radius:6px;background:var(--bg);padding:9px 12px}
+label{font-size:14px;font-weight:600;display:block;margin-bottom:4px}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.tabs{display:flex;position:sticky;top:0;background:var(--bg);z-index:3;border-bottom:1px solid var(--line)}.tabs button{flex:1;border:0;border-radius:0;border-bottom:3px solid transparent;color:var(--mut)}.tabs [aria-selected=true]{color:var(--ink);border-color:var(--ink)}
+#est{display:grid;gap:2px;margin:14px 0 0}
+#est button{display:grid;grid-template-columns:16px 1fr auto;gap:10px;align-items:center;text-align:left;border:0;padding:6px 8px;font-weight:400}#est button[aria-pressed=true]{background:var(--soft);font-weight:600}#est b{font-size:19px;font-weight:800;font-variant-numeric:tabular-nums}
+.dot{width:14px;height:14px;border-radius:50%;background:var(--c);display:inline-block;flex:none}
+.bar{display:flex;height:14px;border-radius:3px;overflow:hidden;background:var(--soft)}.bar i{background:var(--c)}
+ul{list-style:none;margin:0;padding:0}#lista button{width:100%;display:grid;grid-template-columns:16px 1fr;gap:10px;align-items:center;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:9px 4px;font-weight:600}#lista small,.mut{color:var(--mut);font-size:14px;font-weight:400}#lista small{display:block}
+#tabla button{display:grid;grid-template-columns:120px 1fr 34px;gap:10px;align-items:center;width:100%;text-align:left;border:0;padding:4px;font-weight:600;font-size:15px}#tabla b{text-align:right;font-variant-numeric:tabular-nums}
+.seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:6px;border:0;padding:0;margin:0 0 14px}.seg legend{font-weight:600;padding:0 0 6px}
+.seg label{margin:0;position:relative}.seg input{position:absolute;opacity:0;inset:0;height:100%;cursor:pointer}.seg span{display:grid;place-items:center;text-align:center;line-height:1.2;min-height:48px;border:1px solid var(--mut);border-radius:6px;padding:6px;font-weight:600}.seg input:checked+span{background:var(--ink);color:var(--bg);border-color:var(--ink)}.seg input:focus-visible+span{outline:3px solid #2d7ff9;outline-offset:2px}
+.now{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}.now div{background:var(--soft);border-radius:6px;padding:10px 12px}.now b{display:flex;gap:8px;align-items:center;margin-top:2px}
+.aviso{background:var(--soft);border-radius:6px;padding:10px 12px;font-size:14px;margin:10px 0}#hist li{border-top:1px solid var(--line);padding:8px 0;font-size:15px;overflow-wrap:anywhere}
+.leaflet-container{font:inherit}.leaflet-tooltip{font-size:14px;color:#1d1f1e}.lab{background:none!important;border:0!important;box-shadow:none!important;color:var(--lab)!important;font-size:12px;font-weight:600;padding:0!important;text-shadow:0 0 3px var(--urb),0 0 3px var(--urb),0 0 3px var(--urb)}.lab:before{display:none}.lab.com{font-size:14px;font-weight:800}
+[hidden]{display:none!important}a{color:inherit}
+@media(max-width:760px){html,body{height:auto}body{display:block}header{padding:14px 16px}h1{font-size:22px}#map{height:52vh;min-height:300px;position:sticky;top:0}#panel{overflow:visible;border:0;position:relative;z-index:2;background:var(--bg)}.tabs{position:static}section{padding:16px}}
+</style></head><body>
+<header><svg viewBox="0 0 26 60" aria-hidden="true"><rect width="26" height="60" rx="7" fill="#f2c200"/><circle cx="13" cy="12" r="7.5" fill="#d1202a"/><circle cx="13" cy="30" r="7.5" fill="#f2a100" stroke="#1d1f1e"/><circle cx="13" cy="48" r="7.5" fill="#00a06c"/></svg>
+<div><h1>Semáforos de Cali</h1><p>¿Funciona o no? Mira cada cruce y reporta lo que ves.</p></div></header>
+<div id="map" aria-label="Mapa de intersecciones semaforizadas"></div>
+<main id="panel">
+<div class="tabs" role="tablist"><button role="tab" id="t-lista" aria-selected="true">Intersecciones</button><button role="tab" id="t-res">Por comuna y barrio</button></div>
+<div id="aviso" class="aviso" style="margin:12px 20px 0" role="status" hidden></div>
+<section id="v-lista"><label for="q">Buscar por dirección o barrio</label><input id="q" type="search" placeholder="Ej.: calle 5 carrera 39" autocomplete="off">
+<div class="two"><div><label for="fc">Comuna</label><select id="fc"><option value="">Todas</option></select></div><div><label for="fb">Barrio</label><select id="fb"><option value="">Todos</option></select></div></div>
+<div id="est"></div><h3 id="nlista">Cargando intersecciones…</h3><ul id="lista"></ul><button id="mas" hidden>Mostrar más</button></section>
+<section id="v-res" hidden><h2 id="resh"></h2><p class="mut" id="resp"></p><div id="tabla"></div><h3>Descargar</h3><button id="csv" hidden>Descargar la tabla en CSV</button><p class="mut" id="csvm">La descarga no está disponible en esta vista.</p>
+<h3>De dónde salen los datos</h3><p class="mut">Listado: Intersecciones semaforizadas 2025, Secretaría de Movilidad de Cali (datos.cali.gov.co, CC BY). Ubicación: capa geográfica de semáforos, nomenclatura vial, barrios y comunas de IDESC. El listado oficial marca las 517 como «Operativo», por eso aquí ninguna se da por buena hasta que alguien la verifique. La comuna se asigna por la ubicación en el mapa.</p></section>
+<section id="v-det" hidden><button id="volver">Volver a la lista</button><h2 id="dt" style="margin-top:16px" tabindex="-1"></h2><p class="mut" id="ds" style="margin:0"></p><div class="now"><div>Vehicular<b id="dv"></b></div><div>Peatonal<b id="dp"></b></div></div><p id="dq" class="aviso" hidden></p>
+<form id="f"><h3>Reportar cómo está hoy</h3>
+<fieldset class="seg"><legend>Módulos vehiculares</legend><label><input type="radio" name="v" value="ok" id="v1"><span>Funcionan</span></label><label><input type="radio" name="v" value="int" id="v2"><span>Intermitentes</span></label><label><input type="radio" name="v" value="no" id="v3"><span>Apagados o dañados</span></label></fieldset>
+<fieldset class="seg"><legend>Módulos peatonales</legend><label><input type="radio" name="p" value="ok" id="p1"><span>Funcionan</span></label><label><input type="radio" name="p" value="no" id="p2"><span>No funcionan</span></label><label><input type="radio" name="p" value="nt" id="p3"><span>No tiene</span></label></fieldset>
+<p class="mut" style="margin:-4px 0 12px">Si no pudiste ver alguno, déjalo sin marcar.</p>
+<label for="nota">Detalle (opcional)</label><textarea id="nota" rows="2" maxlength="280" placeholder="Ej.: apagado solo el sentido sur-norte"></textarea><p class="mut" style="margin:4px 0 12px">No escribas nombres, teléfonos ni placas: el detalle es visible para todos.</p>
+<button class="go" id="env">Guardar reporte</button><p id="fm" role="status"></p></form>
+<h3>Historial</h3><ul id="hist"></ul></section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="config.js"></script>
+<script src="base.js"></script>
+<script>{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+// getPropertyValue no resuelve light-dark(): se resuelve con un elemento de prueba
+const probe=document.createElement('i');probe.hidden=true;document.body.append(probe);const col=v=>{probe.style.color='var(--'+v+')';return getComputedStyle(probe).color};
+const E={ok:'Funciona completa',okp:'Vehicular funciona, peatonal sin verificar',par:'Falla el peatonal',no:'Falla el vehicular',sv:'Sin verificar'},EK=Object.keys(E);
+const V={ok:'Funciona',int:'Intermitente',no:'Apagado o dañado'},PT={ok:'Funciona',no:'No funciona',nt:'No tiene'};
+const motor=window.geovisorBase||window.claude;
+let I=[],S={},sel=null,fe='',n=60,db=null,lista=false,canW=null;
+const st=i=>{const s=S[i];if(!s||!(s.v||s.p))return'sv';if(s.v==='int'||s.v==='no')return'no';if(s.p==='no')return'par';if(s.v==='ok')return s.p?'ok':'okp';return'sv'};
+const nice=d=>d.replace(/\bCL ?/gi,'Calle ').replace(/\bKR ?/g,'Carrera ').replace(/\bAV ?/g,'Avenida ').replace(/\b(DG|DIAG) ?/gi,'Diagonal ').replace(/\b(TV|TR) ?/g,'Transversal ').replace(/ X /g,' con ').replace(/ Y /g,' y ').replace('PEATONAL','peatonal').replace(/ ?bis/gi,' bis').replace(' Norte','N');
+const plain=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const words=q=>plain(q).replace(/\b(cl|cll|calle)\b\.?/g,' calle ').replace(/\b(kr|cr|cra|carrera|k)\b\.?/g,' carrera ').replace(/\b(av|avenida)\b\.?/g,' avenida ').replace(/\b(con|x|y)\b|#/g,' ').split(/\s+/).filter(Boolean);
+const ago=t=>{const d=Math.floor((Date.now()-t)/864e5);return d<1?'hoy':d<2?'ayer':'hace '+d+' días'};
+const fecha=t=>new Date(t).toLocaleString('es-CO',{dateStyle:'medium',timeStyle:'short'});
+// ---------- mapa
+const map=L.map('map',{preferCanvas:true,zoomControl:false,attributionControl:true,minZoom:11,maxZoom:18}).setView([3.43,-76.52],12);
+L.control.zoom({position:'topright',zoomInTitle:'Acercar',zoomOutTitle:'Alejar'}).addTo(map);map.attributionControl.setPrefix(false).addAttribution('Datos: Alcaldía de Cali, IDESC');
+for(const[p,z]of[['a',200],['b',250],['c',300],['d',450]])map.createPane(p).style.zIndex=z;
+const R=p=>L.canvas({pane:p,padding:.3,tolerance:p==='d'?8:0}),ra=R('a'),rb=R('b'),rc=R('c'),rd=R('d');for(const p of'abc')map.getPane(p).style.pointerEvents='none';
+const lay=[],put=(l,c,o)=>{lay.push([l,c,o]);l.setStyle({[o]:col(c)});return l};
+const labs=L.layerGroup().addTo(map);let Cs=[],Cll=[],calles=null;const M={};
+const rad=()=>{const z=map.getZoom();return z<13?4.5:z<15?6.5:9};
+function paint(i){const m=M[i];if(!m)return;const e=st(i),o=sel===i;m.setStyle({fillColor:col(e),color:o?col('ink'):col('urb'),weight:o?4:1.5,radius:rad()+(o?4:0)+(e==='no'?1.5:0),fillOpacity:1});if(o)m.bringToFront()}
+const paintAll=()=>I.forEach(x=>paint(x.i));
+function labels(){labs.clearLayers();const z=map.getZoom(),b=map.getBounds();if(z<14){for(const c of Cs)L.marker(c.m,{icon:L.divIcon({className:'',iconSize:[0,0]}),interactive:false,keyboard:false}).bindTooltip((z<13?'':'Comuna ')+c.c,{permanent:true,direction:'center',className:'lab com'}).addTo(labs)}
+ else if(z>=16){let k=0;const used=[];for(const c of Cll)for(const l of c.l){const m=l.filter(p=>b.contains(p));if(m.length<1||k>70)continue;const p=m[m.length>>1],q=map.latLngToContainerPoint(p);if(used.some(u=>Math.abs(u.x-q.x)<62&&Math.abs(u.y-q.y)<20))continue;used.push(q);k++;L.marker(p,{icon:L.divIcon({className:'',iconSize:[0,0]}),interactive:false,keyboard:false}).bindTooltip(esc(c.n),{permanent:true,direction:'center',className:'lab'}).addTo(labs);break}}
+ if(calles)z>=14?calles.addTo(map):calles.remove()}
+map.on('moveend',labels);map.on('zoomend',paintAll);
+const get=u=>fetch(u).then(r=>{if(!r.ok)throw Error(u+' '+r.status);return r.json()});
+// ---------- lista y resumen
+const filt=(sinE)=>{const c=$('fc').value,b=$('fb').value,w=words($('q').value);return I.filter(x=>(!c||x.c==c)&&(!b||x.b===b)&&(sinE||!fe||st(x.i)===fe)&&w.every(t=>/^\d/.test(t)?x.w.some(y=>y===t||y.replace(/\D.*/,'')===t):x.w.some(y=>y.startsWith(t))))};
+const cnt=L=>{const r={};EK.forEach(k=>r[k]=0);L.forEach(x=>r[st(x.i)]++);return r};
+const bar=(c,t)=>'<span class="bar">'+EK.map(k=>c[k]?`<i style="--c:var(--${k});width:${c[k]/t*100}%"></i>`:'').join('')+'</span>';
+function render(){if(!I.length)return;const base=filt(true),c=cnt(base);
+ $('est').innerHTML=EK.map(k=>`<button id="e-${k}" aria-pressed="${fe===k}" data-e="${k}"><span class="dot" style="--c:var(--${k})"></span><span>${E[k]}</span><b>${c[k]}</b></button>`).join('');
+ const F=filt(),ids=new Set(F.map(x=>x.i));$('nlista').textContent=F.length===1?'1 intersección':F.length+' intersecciones';
+ $('lista').innerHTML=F.slice(0,n).map(x=>`<li><button data-i="${x.i}"><span class="dot" style="--c:var(--${st(x.i)})"></span><span>${esc(x.t)}<small>${esc(x.b?x.b+', c':'C')}omuna ${x.c}</small></span></button></li>`).join('')||'<li class="mut">Ninguna coincide. Prueba con menos filtros.</li>';
+ $('mas').hidden=F.length<=n;
+ for(const x of I){const m=M[x.i];if(m)ids.has(x.i)||x.i===sel?m.addTo(map):m.remove()}paintAll();resumen()}
+function resumen(){const fcv=$('fc').value,t=cnt(I),ver=I.length-t.sv;$('resh').textContent=ver?`${ver} de ${I.length} intersecciones verificadas`:`Ninguna de las ${I.length} intersecciones está verificada todavía`;
+ $('resp').textContent=fcv?`Barrios de la comuna ${fcv}. Toca uno para verlo en el mapa.`:'Toca una comuna para ver sus barrios.';
+ const g={};for(const x of I)if(!fcv||x.c==fcv)(g[fcv?(x.b||'Sin ubicar'):x.c]??=[]).push(x);
+ const ks=Object.keys(g).sort((a,b)=>fcv?g[b].length-g[a].length||a.localeCompare(b):a-b);
+ $('tabla').innerHTML=(fcv?'<button data-c="" style="display:block">Ver todas las comunas</button>':'')+ks.map(k=>`<button data-${fcv?'b':'c'}="${esc(k)}"><span>${fcv?esc(k):'Comuna '+k}</span>${bar(cnt(g[k]),g[k].length)}<b>${g[k].length}</b></button>`).join('')}
+function barrios(){const c=$('fc').value,v=$('fb').value,B=[...new Set(I.filter(x=>x.b&&(!c||x.c==c)).map(x=>x.b))].sort((a,b)=>a.localeCompare(b));$('fb').innerHTML='<option value="">Todos</option>'+B.map(b=>`<option>${esc(b)}</option>`).join('');$('fb').value=B.includes(v)?v:''}
+function zoomF(){const p=filt().filter(x=>x.x).map(x=>[x.y,x.x]);if(p.length)map.fitBounds(p,{padding:[40,40],maxZoom:16,animate:false})}
+function tab(r){$('v-lista').hidden=r!=='lista';$('v-res').hidden=r!=='res';$('v-det').hidden=r!=='det';$('t-lista').setAttribute('aria-selected',r!=='res');$('t-res').setAttribute('aria-selected',r==='res')}
+// ---------- detalle
+const Q={C:'Ubicación calculada con la nomenclatura vial: puede estar corrida unos metros.',A:'Ubicación aproximada: falta confirmarla en terreno.',S:'El listado oficial no permite ubicar esta intersección. Falta su coordenada.'};
+function det(){const x=I.find(x=>x.i===sel);if(!x)return;const s=S[sel]||{};$('dt').textContent=x.t;$('ds').textContent=`${x.b?x.b+', c':'C'}omuna ${x.c}. N.º ${x.i} del listado oficial${x.co?`, que la ubica en la comuna ${x.co}`:''}.`;
+ const row=(k,T,m)=>`<span class="dot" style="--c:var(--${k?m[k]||'sv':'sv'})"></span>${k?T[k]||'Sin verificar':'Sin verificar'}`;$('dv').innerHTML=row(s.v,V,{ok:'ok',int:'no',no:'no'});$('dp').innerHTML=row(s.p,PT,{ok:'ok',no:'par',nt:'sv'});
+ $('dq').hidden=!Q[x.q];$('dq').textContent=Q[x.q]||'';
+ const H=Array.isArray(s.h)?s.h:[];$('hist').innerHTML=H.map(h=>`<li><b>${esc([h.v&&'Vehicular: '+(V[h.v]||'').toLowerCase(),h.p&&'Peatonal: '+(PT[h.p]||'').toLowerCase()].filter(Boolean).join('. ')||'Nota')}</b><br>${h.n?esc(h.n)+'<br>':''}<span class="mut">${esc(fecha(+h.t))} (${ago(+h.t)})</span></li>`).join('')||'<li class="mut">Nadie la ha reportado todavía.</li>'}
+function open(i,fly){const o=sel;sel=i;if(o)paint(o);const x=I.find(x=>x.i===i);if(o!==i){$('f').reset();$('fm').textContent=''}det();tab('det');if(M[i]){M[i].addTo(map);paint(i);if(fly)map.setView([x.y,x.x],Math.max(map.getZoom(),16),{animate:false})}
+ $('panel').scrollTop=0;if(!fly&&innerWidth<=760)$('v-det').scrollIntoView({block:'start'});else $('dt').focus({preventScroll:true})}
+function gate(){const w=!!db&&lista&&canW!==false;$('env').disabled=!w;if(!w&&!$('fm').textContent)$('fm').textContent=db&&!lista?'Cargando reportes…':'En esta vista solo se puede consultar.';else if(w&&/^(Cargando rep|En esta vista)/.test($('fm').textContent))$('fm').textContent=''}
+$('f').onsubmit=async e=>{e.preventDefault();const v=$('f').v.value,p=$('f').p.value,nt=$('nota').value.trim(),i=sel;if(!v&&!p&&!nt){$('fm').textContent='Marca al menos un módulo o escribe un detalle.';return}
+ $('env').disabled=true;$('fm').textContent='Guardando…';const t=Date.now(),s=S[i]||{},h={t};if(v)h.v=v;if(p)h.p=p;if(nt)h.n=nt;
+ const d={h:[h,...(Array.isArray(s.h)?s.h:[])].slice(0,40),t};if(v||s.v)d.v=v||s.v;if(p||s.p)d.p=p||s.p;
+ try{await db.doc('estado/'+i).set(d);S[i]=d;if(sel===i){$('f').reset();$('fm').textContent='Reporte guardado. Gracias.'}render();det()}
+ catch(x){if(sel===i)$('fm').textContent=x?.code==='invalid_argument'?'Tu acceso a esta página es solo de consulta: el reporte no se guardó.':x?.code==='limite'?'Ya enviaste varios reportes seguidos. Espera un rato e inténtalo de nuevo.':'No se pudo guardar. Revisa la conexión e inténtalo de nuevo.';if(x?.code==='invalid_argument')canW=false}
+ finally{$('env').disabled=canW===false}};
+// ---------- eventos
+$('q').oninput=()=>{n=60;render()};$('q').onchange=zoomF;$('fc').onchange=()=>{n=60;barrios();render();zoomF()};$('fb').onchange=()=>{n=60;render();zoomF()};
+$('est').onclick=e=>{const b=e.target.closest('[data-e]');if(!b)return;const k=b.dataset.e;fe=fe===k?'':k;n=60;render();$('e-'+k).focus()};
+$('lista').onclick=e=>{const b=e.target.closest('[data-i]');if(b)open(+b.dataset.i,true)};$('mas').onclick=()=>{n+=100;render()};
+const cerrar=()=>{const o=sel;sel=null;if(o)paint(o)};
+$('volver').onclick=()=>{cerrar();tab('lista');render()};$('t-lista').onclick=()=>{cerrar();tab('lista');render()};$('t-res').onclick=()=>{cerrar();tab('res');render()};
+$('tabla').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.c!==undefined){$('fc').value=b.dataset.c;barrios()}else $('fb').value=b.dataset.b;fe='';$('q').value='';render();zoomF()};
+const recolor=()=>{lay.forEach(([l,c,o])=>l.setStyle({[o]:col(c)}));paintAll()};new MutationObserver(recolor).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});matchMedia('(prefers-color-scheme:dark)').addEventListener('change',recolor);
+// ---------- carga
+const aviso=t=>{$('aviso').hidden=!t;$('aviso').textContent=t||''};
+(async()=>{try{
+ const[X,C,W]=await Promise.all(['intersecciones.json','comunas.json','vias.json'].map(get));
+ for(const c of C){put(L.polygon(c.p,{renderer:ra,interactive:false,weight:1.5,fillOpacity:1}).addTo(map),'urb','fillColor');put(lay.at(-1)[0],'via','color');Cs.push({c:c.c,m:lay.at(-1)[0].getBounds().getCenter()})}
+ for(const w of W)put(L.polyline(w.l,{renderer:rc,interactive:false,weight:w.t==='VAP'||w.t==='VIR'?3:w.t==='VAS'?2:1.2}).addTo(map),'via','color');
+ I=X.map(x=>({...x,t:x.n||nice(x.d)}));for(const x of I)x.w=words(x.t+' '+(x.b||''));
+ I.sort((a,b)=>a.t.localeCompare(b.t,'es',{numeric:true}));
+ for(const x of I)if(x.x)M[x.i]=L.circleMarker([x.y,x.x],{renderer:rd,pane:'d',radius:5}).bindTooltip(esc(x.t)).on('click',()=>open(x.i)).addTo(map);
+ $('fc').innerHTML+=[...new Set(I.map(x=>x.c))].sort((a,b)=>a-b).map(c=>`<option value="${c}">Comuna ${c}</option>`).join('');barrios();render();map.fitBounds(I.filter(x=>x.x).map(x=>[x.y,x.x]),{padding:[16,16]});
+ get('calles.json').then(K=>{Cll=K;calles=put(L.polyline(K.flatMap(k=>k.l),{renderer:rb,interactive:false,weight:1.2}),'calle','color');labels()}).catch(()=>{});
+}catch(e){aviso('No se pudo cargar el mapa. Recarga la página.');console.error(e);return}
+ gate();const user=await motor?.use?.('user');canW=user?await user.can('data.write'):null;
+ db=await motor?.use?.('db')??null;gate();
+ if(!db)aviso('Los reportes no están disponibles en esta vista; el mapa muestra solo el inventario.');
+ else{const tm=setTimeout(()=>aviso('Los reportes están tardando en cargar.'),10000);
+  db.collection('estado').limit(1000).onSnapshot(s=>{S={};for(const d of s.docs)S[d.id]=d.data();if(!s.metadata.fromCache){clearTimeout(tm);aviso('');lista=true}gate();render();if(sel)det()},()=>{clearTimeout(tm);lista=false;gate();aviso('Se perdió la conexión con los reportes. Recarga la página para actualizarlos.')})}
+ const dl=await motor?.use?.('downloads');if(dl){$('csv').hidden=false;$('csvm').hidden=true;$('csv').onclick=async()=>{const q=s=>'"'+String(s??'').replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"',G={O:'Capa oficial',C:'Calculada',A:'Aproximada',S:'Sin ubicar'};
+  const T=[['id','interseccion','direccion_oficial','comuna','barrio','longitud','latitud','tipo_ubicacion','estado','vehicular','peatonal','ultimo_reporte'].join(';'),...I.map(x=>{const s=S[x.i]||{};return[x.i,q(x.t),q(x.d),x.c,q(x.b),x.x??'',x.y??'',G[x.q],q(E[st(x.i)]),V[s.v]||'',PT[s.p]||'',s.t?new Date(s.t).toISOString():''].join(';')})].join('\r\n');
+  try{await dl.save({filename:'semaforos-cali.csv',data:new Blob(['\ufeff'+T],{type:'text/csv'})})}catch(e){$('csvm').hidden=false;$('csvm').textContent='La descarga se canceló o no se pudo completar.'}}}
+})();
+}</script>
+<script type="module">/* solo en Claude */const h=self.claude?.hot,g=i=>document.getElementById(i);addEventListener('input',()=>h?.snapshot?.(()=>({q:g('q').value,nota:g('nota').value})));h?.ready?.(d=>{if(d?.q)g('q').value=d.q;if(d?.nota)g('nota').value=d.nota})</script>
+</body></html>
